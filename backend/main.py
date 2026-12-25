@@ -4,6 +4,7 @@ from PIL import Image
 from fastapi.responses import StreamingResponse
 
 app=FastAPI()
+MAX_FILE_SIZE = 10 * 1024 * 1024
 
 @app.get("/")
 def home():
@@ -13,7 +14,13 @@ async def upload_file(file: UploadFile = File(...)):
     return {"filename": file.filename}
 @app.post("/convert")
 async def convert_image(file: UploadFile = File(...)):
-    image_data = await file.read()
+    image_data = await file.read(MAX_FILE_SIZE + 1)
+
+    if len(image_data) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail="File too large. Maximum allowed size is 10 MB."
+        )
 
     try:
         image = Image.open(BytesIO(image_data))
