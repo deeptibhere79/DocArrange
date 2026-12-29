@@ -57,3 +57,81 @@ async def convert_image(file: UploadFile = File(...)):
             "Content-Disposition": 'attachment; filename="converted.pdf"'
         }
     )
+
+@app.post("/convert-multiple")
+async def convert_multiple(files: list[UploadFile] = File(...)):
+    images = []
+
+    for file in files:
+        image_data = await file.read(MAX_FILE_SIZE + 1)
+
+        if len(image_data) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail=f"{file.filename} exceeds the 10 MB limit"
+            )
+
+        try:
+            image = Image.open(BytesIO(image_data))
+
+            if image.format not in ["JPEG", "PNG"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"{file.filename} is not a JPG or PNG image"
+                )
+
+            image.verify()
+
+        except HTTPException:
+            raise
+
+        except Exception:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{file.filename} is invalid or corrupted"
+            )
+
+        image = Image.open(BytesIO(image_data))
+        image = image.convert("RGB")
+
+        images.append(image)
+
+    if not images:
+        raise HTTPException(
+            status_code=400,
+            detail="Please upload at least one image"
+        )
+
+    pdf_buffer = BytesIO()
+
+    images[0].save(
+        pdf_buffer,
+        format="PDF",
+        save_all=True,
+        append_images=images[1:]
+    )
+
+    pdf_buffer.seek(0)
+
+    return StreamingResponse(
+        pdf_buffer,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'attachment; filename="converted.pdf"'
+        }
+    )
+
+             
+
+
+        
+
+
+        
+
+   
+
+        
+
+    
+    
